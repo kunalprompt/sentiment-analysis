@@ -40,10 +40,14 @@ Needs Python 3.12. No Databricks account required.
 
 ```bash
 make install
-make check    # lint, types, tests
-make train    # downloads ~320 MB, then trains and gates in about a minute
-make serve    # http://localhost:5001
+make check
+make train
+make serve
 ```
+
+`make check` runs the linter, type checker, and tests. `make train` downloads about 320 MB, then
+trains and gates in about a minute. `make serve` listens on http://localhost:5001; from another
+terminal:
 
 ```bash
 curl localhost:5001/invocations -H 'Content-Type: application/json' \
@@ -58,12 +62,17 @@ Blank or missing text returns HTTP 400.
 
 ## Deploy to Databricks
 
+The bundle automates every step. To do it by hand instead, see
+[Serve it manually](#serve-it-manually).
+
 Needs a workspace with Unity Catalog, serverless jobs, and Model Serving; the
 [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install); and permission to
 create a schema in an existing catalog. Serving and jobs are billed.
 
+The bundle builds the wheel with the active Python, so activate the environment first.
+
 ```bash
-source .venv/bin/activate          # the bundle builds the wheel with this Python
+source .venv/bin/activate
 databricks auth login --host https://<your-workspace>
 databricks bundle deploy -t dev --var catalog=<catalog>
 databricks bundle run pipeline -t dev --var catalog=<catalog>
@@ -85,6 +94,56 @@ sentiment deploy --model-name <catalog>.<schema>.sentiment_analysis \
 `databricks bundle destroy` covers only what the bundle created: the job, schema, volume, and
 experiment. The pipeline creates the endpoint and the registered model, so delete those first,
 starting with `databricks serving-endpoints delete <endpoint>`.
+
+## Serve it manually
+
+Add this repository to Databricks as a Git folder, then run one notebook, cell by cell. Nothing needs
+to be installed on your computer. You need a workspace with Unity Catalog, serverless notebooks, and
+Model Serving, and permission to create a schema in an existing catalog. Notebooks and serving are
+billed.
+
+**1. Add the repository.** In Databricks:
+
+1. Select **Workspace** in the sidebar, and open your home folder.
+2. Select **Create**, then **Git folder**.
+3. In **Git repository URL**, enter `https://github.com/kunalprompt/sentiment-analysis.git`. Choose
+   **GitHub** as the provider, and select **Create Git folder**.
+4. Check the branch name shown by the folder. The code has to be on that branch.
+
+The repository is public, so cloning it needs no credentials. Pushing changes back does.
+
+**2. Open the notebook.** In the new folder, open
+[notebooks/serve_manually](notebooks/serve_manually.py). Connect it to **Serverless**, then open the
+**Environment** side pane and select environment version **6**.
+
+**3. Run the cells in order.** They install the project, download the reviews, train and register the
+model, and check its quality. When the **catalog** box appears at the top, type your catalog's name.
+Stop if the quality check fails.
+
+**4. Create the endpoint.** Run the notebook's deploy cell, or use the screens:
+
+1. Select **Serving** in the sidebar, then **Create serving endpoint**.
+2. In **Name**, enter `sentiment-manual`.
+3. Under **Served entities**, select **Entity**, then **My models - Unity Catalog**. Pick
+   `<catalog>.sentiment_manual.sentiment_analysis` and the version the notebook printed.
+4. Choose **CPU** as the compute type and **Small** as the scale-out. Leave **Scale to zero** checked,
+   so that it does not bill for compute while idle.
+5. Select **Create**, and wait for the status to change from **Not ready** to **Ready**.
+
+The deploy cell also sends test reviews and marks the version as `@champion`; the screens do not.
+
+**5. Send it a review.** On the endpoint's page, select **Query endpoint** and paste:
+
+```json
+{"dataframe_records": [{"text": "The food was amazing."}, {"text": "Not worth the money."}]}
+```
+
+The answers should be `positive` and `negative`. The first request after an idle period is slow while
+the endpoint starts up again.
+
+**6. Clean up.** Delete the endpoint from its page when you no longer need it.
+
+If the endpoint does not become ready, open its page and check the build and service logs.
 
 ## Design decisions
 
@@ -111,6 +170,7 @@ newline, which turns "great\nfood" into the token "nfood". Real requests never l
 | [src/sentiment_analysis/model.py](src/sentiment_analysis/model.py) | Classifier and serving contract |
 | [src/sentiment_analysis/evaluation.py](src/sentiment_analysis/evaluation.py) | Metrics, behavioural cases, gate rules |
 | [src/sentiment_analysis/deploy.py](src/sentiment_analysis/deploy.py) | Rollout, smoke test, automatic restore |
+| [notebooks/serve_manually.py](notebooks/serve_manually.py) | Manual release, step by step |
 | [databricks.yml](databricks.yml), [resources/](resources/) | Job, schema, volume, experiment |
 
 ## Not included
