@@ -1,0 +1,71 @@
+# The serving endpoint is deliberately not a bundle resource. A bundle deploy resets
+# an endpoint to the version in the YAML, which would undo whatever the pipeline last
+# promoted. The `deploy` task owns the endpoint; the bundle owns everything else.
+x-task: &wheel
+  environment_key: default
+  max_retries: 0
+
+resources:
+  jobs:
+    pipeline:
+      name: sentiment-pipeline
+      description: Train a model, gate it on quality, and roll it out.
+      # Tasks hand over through registry aliases, so runs must not overlap.
+      max_concurrent_runs: 1
+
+      parameters:
+        - name: model_name
+          default: ${var.catalog}.${resources.schemas.sentiment.name}.sentiment_analysis
+        - name: data_dir
+          default: /Volumes/${var.catalog}/${resources.schemas.sentiment.name}/${resources.volumes.raw.name}
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "6" # keep in step with the pins in pyproject.toml
+            dependencies:
+              - ../dist/*.whl
+
+      tasks:
+        - task_key: download
+          <<: *wheel
+          python_wheel_task:
+            package_name: sentiment-analysis
+            entry_point: sentiment
+            parameters: [download, --data-dir, "{{job.parameters.data_dir}}"]
+
+        - task_key: train
+          <<: *wheel
+          depends_on: [{ task_key: download }]
+          python_wheel_task:
+            package_name: sentiment-analysis
+            entry_point: sentiment
+            parameters:
+              - train
+              - --data-dir={{job.parameters.data_dir}}
+              - --model-name={{job.parameters.model_name}}
+              - --experiment=${resources.experiments.training.name}
+
+        - task_key: gate
+          <<: *wheel
+          depends_on: [{ task_key: train }]
+          python_wheel_task:
+            package_name: sentiment-analysis
+            entry_point: sentiment
+            parameters:
+              - gate
+              - --data-dir={{job.parameters.data_dir}}
+              - --model-name={{job.parameters.model_name}}
+
+        - task_key: deploy
+          <<: *wheel
+          depends_on: [{ task_key: gate }]
+          python_wheel_task:
+            package_name: sentiment-analysis
+            entry_point: sentiment
+            parameters:
+              - deploy
+              - --model-name={{job.parameters.model_name}}
+              - --endpoint=${var.endpoint_name}
+              - --scale-to-zero=${var.scale_to_zero}
+              - --log-payloads=${var.log_payloads}

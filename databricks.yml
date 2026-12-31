@@ -1,0 +1,42 @@
+# Declarative Automation Bundle (formerly Databricks Asset Bundle).
+# The workspace host comes from your CLI profile or DATABRICKS_HOST.
+bundle:
+  name: sentiment-analysis
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Existing Unity Catalog catalog for the model, data, and payload logs.
+  endpoint_name:
+    description: Model Serving endpoint, unique within the workspace.
+  scale_to_zero:
+    description: Saves cost when idle, at the price of a cold start.
+    default: "true"
+  log_payloads:
+    description: Log requests and responses to Unity Catalog. Billed; stores raw user text.
+    default: "false"
+
+artifacts:
+  package:
+    type: whl
+    build: python -m build --wheel
+    # Serverless caches environments by wheel version; a fresh version on every
+    # deploy stops a job from silently running old code.
+    dynamic_version: true
+
+targets:
+  dev:
+    mode: development # prefixes resource names with the deploying user
+    default: true
+    variables:
+      endpoint_name: sentiment-dev-${workspace.current_user.short_name}
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      endpoint_name: sentiment
+      scale_to_zero: "false"

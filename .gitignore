@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project
+/data/
+mlruns/
+mlartifacts/
+mlflow.db*
+.databricks/
+.DS_Store
