@@ -81,6 +81,7 @@ sentiment-analysis/
 │   ├── cli.py                  The `sentiment` command you type
 │   └── serving_entrypoint.py   Tells MLflow how to start the model
 ├── tests/                      Automatic checks that the code behaves correctly
+├── notebooks/                  Run the steps yourself inside Databricks
 ├── resources/                  Databricks setup: the job and its storage
 ├── databricks.yml              Main Databricks settings (test and live versions)
 ├── Makefile                    Shortcuts such as `make train`

@@ -47,6 +47,10 @@ src = ["src", "tests", "scripts"]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "PTH", "N"]
 ignore = ["N803", "N806"] # X / X_test are conventional in ML code
 
+[tool.ruff.lint.per-file-ignores]
+# Databricks provides `dbutils` and `spark`; notebooks import mid-file and hold long prose lines.
+"notebooks/*.py" = ["E402", "E501", "F821"]
+
 [tool.mypy]
 strict = true
 files = ["src"]
