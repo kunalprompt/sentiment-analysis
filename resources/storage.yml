@@ -1,0 +1,17 @@
+resources:
+  schemas:
+    sentiment:
+      catalog_name: ${var.catalog}
+      name: sentiment
+      comment: Sentiment model, training data, and payload logs.
+
+  volumes:
+    raw:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.sentiment.name}
+      name: raw
+      comment: Source dataset, as downloaded.
+
+  experiments:
+    training:
+      name: /Users/${workspace.current_user.userName}/sentiment-analysis-${bundle.target}
